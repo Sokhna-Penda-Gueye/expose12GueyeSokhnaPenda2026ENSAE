@@ -1,0 +1,32 @@
+cat > .gitignore << 'EOF'
+
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+
+
+# Données brutes
+Data/VIIRS_h5/
+Data/shapfiles/
+Data/NDVI/
+Data/PIB UEMOA.xlsx
+
+# Fichiers volumineux
+*.h5
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.qix
+
+# Dossier output (les données, pas les figures)
+output/data/
+output/figures/   # Si vous voulez aussi les exclure, sinon laissez-le
+
+# Fichiers R temporaires
+.Rhistory
+.RData
+.Rproj.user
+EOF

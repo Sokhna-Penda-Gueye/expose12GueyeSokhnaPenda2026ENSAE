@@ -1,0 +1,511 @@
+---
+title: "Estimation du PIB des pays de l'UEMOA à l'aide des données satellitaires d'intensité lumineuse et de l'Indice de Végétation par Différence Normalisée"
+author: "SOKHNA PENDA GUEYE"
+institute: "ENSAE Pierre Ndiaye"
+date: "2025-2026"
+output: 
+  beamer_presentation:
+    theme: "Madrid"
+    colortheme:  "seahorse"
+    keep_tex: false
+header-includes:
+  - \usepackage[french]{babel}
+  - \usepackage{amsmath}
+  - \usepackage{amssymb}
+  - \usepackage{booktabs}
+  - \usepackage{float}
+  - \usepackage{graphicx}
+---
+
+
+## Contexte et justification de l'étude
+
+- Le PIB est l'indicateur clé pour mesurer l'activité économique et guider les politiques publiques.
+- Sa mesure est complexe et souvent peu fiable, surtout dans les pays en développement.
+- Au Sénégal et dans l'UEMOA, les données régionales sont rares ou inexistantes.
+- Les méthodes alternatives (ex : images satellites) existent mais restent limitées, surtout en zones rurales.
+- Cela pose un problème majeur pour évaluer correctement l'économie locale et orienter les décisions.
+
+## Problématique et objectifs
+
+**Problématique :**
+
+Comment estimer de manière fiable le PIB des pays de l'UEMOA à partir des données satellitaires (VIIRS et NDVI) afin de pallier le manque de données économiques ?
+
+\vspace{0.3cm}
+
+**Objectif principal :**
+- Proposer une méthode robuste d'estimation du PIB à partir d'indicateurs satellitaires pour éclairer les politiques publiques.
+
+**Objectifs spécifiques :**
+- Évaluer la capacité prédictive des proxies
+- Tester la robustesse du modèle hors échantillon
+
+**Plan :** Données et concepts, méthodologie, résultats (Mean Group et prédiction), discussion des limites et perspectives.
+
+## Partie I : Cadre théorique
+
+Dans cette partie, nous définissons d'une part les concepts clés de notre étude et d'autre part, nous présentons le modèle choisi pour l'estimation.
+
+## Le Produit Intérieur Brut (PIB)
+
+**Définition :** Le PIB mesure la valeur totale des biens et services produits sur un territoire sur une période donnée.
+
+**Origine :** Introduit par Simon Kuznets pour évaluer la richesse et la performance économique.
+
+**Trois approches de calcul :** Production, revenu et demande.
+
+\vspace{0.3cm}
+
+**Types de PIB :**
+- **PIB nominal :** aux prix courants
+- **PIB réel :** corrigé de l'inflation (mesure la croissance)
+- **PIB par habitant :** niveau de vie moyen
+- **PIB en PPA :** comparaisons internationales du pouvoir d'achat
+
+## L'Indice de Végétation par Différence Normalisée (NDVI)
+
+**Définition :** Indicateur satellitaire qui mesure l'état et la densité de la végétation à partir des signaux rouge et infrarouge réfléchis par les plantes.
+
+**Plage de valeurs :** Varie entre -1 et +1
+- Valeurs faibles : sols nus ou zones non végétalisées
+- Valeurs élevées : végétation dense et en bonne santé
+
+\vspace{0.3cm}
+
+\begin{table}[H]
+\centering
+\caption{Interprétation des valeurs du NDVI}
+\begin{tabular}{ll}
+\toprule
+\textbf{Valeur NDVI} & \textbf{Interprétation} \\
+\midrule
+$< 0$ & Eau, nuages, neige \\
+0 à 0,1 & Sol nu, roches, sable désertique \\
+0,2 à 0,3 & Arbustes, prairies clairsemées \\
+0,4 à 0,6 & Cultures agricoles, végétation modérée \\
+0,6 à 0,8 & Forêts tempérées et tropicales denses \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+## Le VIIRS (Visible Infrared Imaging Radiometer Suite)
+
+**Définition :** Capteur satellitaire qui mesure la luminosité nocturne terrestre.
+- **Produit utilisé :** VNP46A4 (données annuelles de radiance lumineuse)
+- **Corrections appliquées :** Nuages, lune, neige
+
+\vspace{0.3cm}
+
+**Pourquoi le VIIRS est un bon proxy du PIB ?**
+- La luminosité nocturne est fortement corrélée à l'activité économique
+- Liens avec : urbanisation, industrie, consommation d'électricité
+- Travaux fondateurs : Henderson et al. (2012)
+
+## Sources de données
+
+**Données satellitaires : VIIRS (VNP46A4)**
+- Capteur VIIRS sur le satellite Suomi-NPP (NASA)
+- Résolution : 500 mètres
+- Composite annuel de luminosité nocturne (nW/cm²/sr)
+
+**Données satellitaires : NDVI (VNP13A3)**
+- Capteur VIIRS, produit mensuel
+- Résolution : 1 kilomètre
+- Période : 2012–2025
+
+**Données économiques : PIB**
+- PIB réel en milliards de FCFA (8 pays UEMOA)
+- Sources : BCEAO, UEMOA (période 2012–2025)
+
+## Couverture spatiale
+
+**Contours géographiques :**
+- Base GADM (niveau 0)
+- Projection WGS84 (EPSG : 4326)
+
+\vspace{0.3cm}
+
+\begin{table}[H]
+\centering
+\caption{Tuiles satellitaires utilisées}
+\begin{tabular}{ll}
+\toprule
+\textbf{Bande} & \textbf{Tuiles} \\
+\midrule
+Nord (v07) & h16v07, h17v07, h18v07, h19v07 \\
+Sud (v08) & h16v08, h17v08, h18v08, h19v08 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+## Traitement des données VIIRS
+
+**Environnement :** R version 4.5.2
+
+**Traitement des données VIIRS :**
+- Importation avec le package `terra`
+- Mosaïquage des 8 tuiles pour couvrir la zone UEMOA
+- Extraction zonale par pays avec `exactextractr`
+- Pondération des pixels frontaliers par surface d'intersection
+
+**Indicateur retenu :**
+- **Somme de la luminosité** (*Sum of Lights*)
+- Justification : logique additive cohérente avec celle du PIB
+
+## Traitement des données NDVI
+
+- **Source :** Statistiques zonales pré-calculées par AppEEARS (NASA)
+- **Format :** Fichiers CSV par pays
+- **Fusion :** Regroupement via identifiants de polygones
+
+**Agrégation temporelle :**
+1. Moyenne mensuelle par pays
+2. Moyenne annuelle des mois
+
+**Caractéristique du NDVI :**
+- Variable d'**intensité** bornée entre -1 et +1
+- Contrairement au VIIRS qui mesure un **volume** d'activité
+
+## Base de données finale
+
+**Fusion :** VIIRS, NDVI et PIB par pays (GID\_0) et par année
+
+\vspace{0.3cm}
+
+\begin{table}[H]
+\centering
+\caption{Caractéristiques de la base de données}
+\begin{tabular}{ll}
+\toprule
+\textbf{Caractéristique} & \textbf{Valeur} \\
+\midrule
+Nombre d'observations & 112 lignes \\
+Nombre de variables & 5 colonnes \\
+Dimension & 8 pays $\times$ 14 années (2012–2025) \\
+Format & Panel long (pays-année) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+**Variables :** GID\_0, COUNTRY, annee, viirs\_sum, ndvi\_annuel, PIB
+
+## Choix du modèle
+
+**Données de panel :**
+- Combinaison des dimensions individuelle et temporelle
+- Permet de contrôler l'hétérogénéité non observée
+- Utilisées pour estimer le PIB à partir du VIIRS et NDVI
+
+**Types de données de panel :**
+- **Panel équilibré :** mêmes entités sur toutes les périodes
+- **Panel déséquilibré :** observations manquantes
+
+**Avantages :**
+- Contrôle des effets non observés
+- Analyse dynamique des relations
+- Gain en puissance statistique
+
+## Modèles économétriques
+
+**Modèle à effets fixes :**
+$$Y_{it} = \alpha_i + \beta X_{it} + \varepsilon_{it}$$
+- Contrôle les caractéristiques inobservées constantes dans le temps
+
+**Modèle à effets aléatoires :**
+$$Y_{it} = \alpha_i + \beta X_{it} + \varepsilon_{it}$$
+- Effets individuels supposés aléatoires et non corrélés aux variables explicatives
+
+**Choix du modèle :**
+- Tests de Hausman ou Hsiao pour déterminer la spécification appropriée
+
+## Statistiques descriptives des variables du panel
+
+\begin{table}[H]
+\centering
+\caption{Statistiques descriptives}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Variable} & \textbf{Moyenne} & \textbf{Médiane} & \textbf{Écart-type} & \textbf{Minimum} & \textbf{Maximum} \\
+\midrule
+VIIRS (nW/cm²/sr) & 66 552 & 37 733 & 89 199 & 501 & 460 515 \\
+NDVI & 0,265 & 0,27 & 0,142 & 0,026 & 0,484 \\
+PIB (Mds FCFA) & 9 181 & 7 219 & 8 322 & 488 & 48 170 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+- Forte asymétrie de VIIRS et PIB (moyenne $>$ médiane)
+- NDVI relativement symétrique
+- Grande hétérogénéité entre les pays de l'UEMOA
+
+## Évolution du PIB par pays
+
+- **Côte d'Ivoire :** domination avec forte croissance ($\sim$+190\%)
+- **Sénégal :** deuxième économie, progression nette
+\vspace{0.2cm}
+
+\begin{center}
+\includegraphics[width=0.75\textwidth]{output/figures/pib_evolution_superpose.png}
+\end{center}
+
+## Évolution de la luminosité nocturne (VIIRS)
+
+- **Côte d'Ivoire :** forte hausse après 2019 (supérieure à 460 000), liée à Abidjan
+- **Sénégal :** accélération après 2021 (urbanisation de Dakar)
+
+\vspace{0.2cm}
+
+\begin{center}
+\includegraphics[width=0.75\textwidth]{output/figures/viirs_evolution_superpose.png}
+\end{center}
+
+## Évolution du NDVI
+
+- **Côte d'Ivoire et Togo :** NDVI élevé (0,45–0,48), végétation dense et stable
+- **Burkina Faso et Bénin :** position intermédiaire (0,29–0,38)
+
+\vspace{0.2cm}
+
+\begin{center}
+\includegraphics[width=0.75\textwidth]{output/figures/ndvi_evolution_superpose.png}
+\end{center}
+
+## Test de corrélation entre variables
+
+**Coefficient de corrélation de Pearson :**
+$$r_{XY} = \frac{\sum_{i=1}^{n} (X_i - \bar{X})(Y_i - \bar{Y})}{\sqrt{\sum_{i=1}^{n} (X_i - \bar{X})^2 \cdot \sum_{i=1}^{n} (Y_i - \bar{Y})^2}}$$
+
+**Interprétation :**
+- $r \approx 1$ : corrélation positive forte
+- $r \approx -1$ : corrélation négative forte
+- $r \approx 0$ : absence de relation linéaire
+
+**Résultats :**
+- VIIRS et PIB : $\rho = 0,97$ (forte corrélation positive)
+- NDVI et PIB : $\rho = 0,09$ (faible corrélation)
+- VIIRS et NDVI : $\rho = 0,15$ (faible corrélation)
+
+## Test de multicolinéarité (VIF)
+
+**Principe :**
+$$VIF_j = \frac{1}{1 - R_j^2}$$
+
+**Règle de décision :**
+- VIF $<$ 5 : pas de problème
+- 5 $\leq$ VIF $<$ 10 : multicolinéarité modérée
+- VIF $\geq$ 10 : multicolinéarité sévère
+
+\vspace{0.3cm}
+
+\begin{table}[H]
+\centering
+\caption{Résultats du VIF}
+\begin{tabular}{lll}
+\toprule
+\textbf{Variable} & \textbf{VIF} & \textbf{Conclusion} \\
+\midrule
+log\_VIIRS & 1,024 & Pas de multicolinéarité \\
+log\_NDVI & 1,024 & Pas de multicolinéarité \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+**Interprétation :** VIIRS et NDVI sont indépendants et complémentaires.
+
+## Test de Hsiao (1986)
+
+**Objectif :** Déterminer la structure du modèle de panel
+
+\vspace{0.3cm}
+
+\begin{table}[H]
+\centering
+\caption{Résultats du test de Hsiao}
+\begin{tabular}{lrrrl}
+\toprule
+\textbf{Étape} & \textbf{F} & \textbf{df} & \textbf{p-value} & \textbf{Conclusion} \\
+\midrule
+Pooled vs hétérogène & 33.6763 & 21/88 & inférieur à 0,0001 & Rejet du pooled \\
+Effets fixes vs hétérogène & 5.3439 & 14/88 & inférieur à 0,0001 & Modèle hétérogène \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+**Interprétation :**
+- Les deux étapes rejettent l'homogénéité
+- Adoption d'un modèle **totalement hétérogène** entre pays
+- Justification du Mean Group Estimator
+
+## Résultats du Mean Group — Coefficients par pays
+
+\begin{table}[H]
+\centering
+\caption{Coefficients estimés par pays}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Pays} & \textbf{$\alpha$} & \textbf{$\beta$ VIIRS} & \textbf{$\beta$ NDVI} & \textbf{$R^2$} & \textbf{$R^2$ aj.} \\
+\midrule
+Bénin & 3.074 & 0,524 & 1.2493743 & 0,932 & 0,920 \\
+Burkina Faso & 2.398 & 0,488 & 3.562 & 0,897 & 0,878 \\
+Côte d'Ivoire & 5.860 & 0,531 & -4.751 & 0,927 & 0,914 \\
+Guinée-Bissau & 2.788 & 0,290 & 6.473 & 0,897 & 0,878 \\
+Mali & 1.729 & 0,436 & 18.133 & 0,803 & 0,767 \\
+Niger & 0.087 & 0,234 & 50.771 & 0,900 & 0,881 \\
+Sénégal & 5,342 & 0,363 & -0.410 & 0,887 & 0,866 \\
+Togo & 3.305 & 0,433 & 1.075 & 0,959 & 0,952 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+**$R^2$ moyen : 0,900** — Le modèle explique en moyenne 90\% de la variance du PIB.
+
+## Résultats agrégés du Mean Group
+
+\begin{table}[H]
+\centering
+\caption{Résultats agrégés}
+\begin{tabular}{lrrrl}
+\toprule
+\textbf{Variable} & \textbf{Coefficient} & \textbf{Écart-type} & \textbf{t-stat} & \textbf{p-value} \\
+\midrule
+log\_VIIRS & 0,4103 & 0,0376 & 11.009 & inférieur à 0,0001 \\
+\_NDVI &  9.5130 & 6.3564 & 1.4966 & 0,1782 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+- **VIIRS :** proxy robuste et universel (significatif à 1\%)
+- **NDVI :** proxy contextuel, non significatif au niveau agrégé
+
+## Vérification des hypothèses du modèle
+
+**Test de Shapiro-Wilk (Normalité) :**
+$$W = \frac{\left( \sum_{i=1}^{n} a_i x_{(i)} \right)^2}{\sum_{i=1}^{n} (x_i - \bar{x})^2}$$
+
+- $H_0$ : les résidus suivent une loi normale
+- p-value $>$ 0,05 $\rightarrow$ normalité acceptée
+
+\vspace{0.3cm}
+
+**Test de Breusch-Pagan (Homoscédasticité) :**
+$$LM = n \cdot R^2$$
+
+- $H_0$ : variance des erreurs constante
+- p-value $>$ 0,05 $\rightarrow$ homoscédasticité acceptée
+
+## Résultats des tests de validation
+
+**Normalité des résidus :**
+- Test de Shapiro-Wilk : normalité confirmée pour les 8 pays (p-value $>$ 0,05)
+- Validation des tests classiques (Student, Fisher)
+
+\vspace{0.3cm}
+
+**Homoscédasticité :**
+- Test de Breusch-Pagan : variance constante pour 7 pays sur 8
+- Seul le Togo présente une hétéroscédasticité (p = 0,0154)
+
+\vspace{0.3cm}
+
+**Conclusion :**
+- Hypothèses globalement respectées
+- Modèle robuste
+- Violation isolée pour le Togo (faible taille d'échantillon)
+
+## Performance prédictive : Application au Sénégal
+
+**Modèle spécifique au Sénégal** (Mean Group)
+
+\vspace{0.3cm}
+
+\begin{table}[H]
+\centering
+\caption{Métriques de performance — Sénégal}
+\begin{tabular}{ll}
+\toprule
+\textbf{Métrique} & \textbf{Valeur} \\
+\midrule
+$R^2$ & 0,887 \\
+$R^2$ ajusté & 0,866 \\
+MAPE & 6,66\% \\
+MAE & 6,66\% \\
+RMSE & 7,28\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+- 88,7\% de la variance expliquée
+- Erreur moyenne inférieure à 7\%
+
+
+- Erreur moyenne inférieure à 7\%
+
+## Évolution du PIB observé et prédit — Sénégal
+
+- **2012-2018 :** Bonne adéquation, les courbes évoluent ensemble
+- **2019-2022 :** Écart temporaire, sous-estimation post-COVID
+- **2023-2025 :** Convergence, amélioration de la précision
+
+## PIB observé vs PIB prédit — Sénégal (2012-2025)
+
+\begin{center}
+\includegraphics[width=\textwidth, height=0.85\textheight, keepaspectratio]{output/figures/senegal_pib_pred.png}
+\end{center}
+## Validation croisée Leave-One-Out (LOO-CV)
+
+**Principe :**
+- Évaluation de la capacité de généralisation
+- Détection du surapprentissage
+- Ré-estimation sur n-1 observations, prédiction de l'observation exclue
+
+\vspace{0.3cm}
+
+\begin{table}[H]
+\centering
+\caption{Performance in-sample vs out-of-sample}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Indicateur} & \textbf{In-sample} & \textbf{LOO out-of-sample} \\
+\midrule
+MAPE & 6,66\% & 9,45\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+- Écart modéré $\rightarrow$ absence de surapprentissage
+- MAPE de 9,45\% : performance hors-échantillon acceptable
+
+## Limites de l'étude
+
+**Données satellitaires :**
+- Saturation du VIIRS dans les grandes villes
+- Présence de lumière parasite
+- Résolution du NDVI trop faible
+- Sensibilité à la saisonnalité
+
+**Données économiques :**
+- Série de PIB courte et partiellement basée sur des prévisions (2025)
+- Faible prise en compte de l'économie informelle
+
+**Méthodologie :**
+- Petit échantillon (8 pays)
+- Absence de variables de contrôle
+
+## Conclusion
+
+- Le PIB des pays de l'UEMOA peut être estimé à partir des données satellitaires, mais avec des résultats différenciés.
+- **Le VIIRS** est un proxy **fiable et stable** du développement économique.
+- **Le NDVI** dépend fortement du contexte climatique et n'est **pas universel**.
+- Le modèle **Mean Group** permet de gérer l'hétérogénéité entre pays.
+- Bonnes performances prédictives, notamment au Sénégal (erreur d'environ 6,6\%).
+
+## Merci pour votre attention !
+
+\begin{center}
+\Huge\textbf{THANK YOU FOR YOUR ATTENTION!}
+
+\vspace{1cm}
+\Large Merci pour votre attention !
+\end{center}

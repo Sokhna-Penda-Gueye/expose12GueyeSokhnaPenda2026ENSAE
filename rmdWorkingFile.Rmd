@@ -1,0 +1,956 @@
+---
+title: "Estimation du PIB des pays de l’UEMOA à l’aide des données satellitaires d’intensité lumineuse et de l’Indice de Végétation par différence normalisée"
+author: "Votre Nom"
+date: "`r format(Sys.time(), '%d %B %Y')`"
+fontsize: 11pt
+output: 
+  pdf_document:
+    latex_engine: xelatex
+    toc: false
+    number_sections: true
+    fig_caption: true
+    highlight: tango
+header-includes:
+  - \let\maketitle\relax
+  - \usepackage{float}
+  - \usepackage[french]{babel}
+---
+
+\begin{titlepage}
+    \centering
+    \vspace*{0.5cm}
+    
+    % Section des logos (fichiers dans le dossier "logos")
+    \begin{minipage}{0.2\textwidth}
+        \includegraphics[width=\textwidth]{logos/logo2.png}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.4\textwidth}
+        \centering
+        \raisebox{4cm}{\includegraphics[width=\textwidth]{logos/logo1.png}}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.2\textwidth}
+        \includegraphics[width=\textwidth]{logos/logo3.png}
+    \end{minipage}
+    
+    \vspace{2cm}
+    
+    {\huge\bfseries Estimation du PIB des pays de l’UEMOA à l’aide des données satellitaires d’intensité lumineuse et de l’Indice de Végétation par différence normalisée \par}
+    
+    \vspace{4cm}
+    
+    % Bloc des auteurs : gauche et droite
+    \begin{minipage}[t]{0.45\textwidth}
+        \raggedright
+        {\Large\textbf{Rédigé par :}} \\[0.4cm]
+        {\Large Sokhna Penda GUEYE} \\
+        {\large Elève Ingénieur Statisticienne et Economiste}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.45\textwidth}
+        \raggedleft
+        {\Large\textbf{Sous la supervision de :}} \\[0.4cm]
+        {\Large Monsieur Hady DIALLO} \\
+        {\large Ingénieur Statisticien et Economiste}
+    \end{minipage}
+    
+    \vfill
+    
+    {\Large Année Universitaire 2025-2026 \par}
+\end{titlepage}
+
+
+\newpage
+# DÉCHARGE {-}
+
+Le présent rapport a été réalisé dans le cadre des travaux académiques menés à l'École Nationale de la Statistique et de l'Analyse Économique Pierre Ndiaye (ENSAE-SN). Les analyses, interprétations et conclusions qui y figurent sont celles de l’auteur et n'engagent ni l'institution, ni aucune des organisations dont les données ont été mobilisées, notamment la NASA, la BCEAO, le FMI, l'ANSD ou la base GADM. Les données satellitaires utilisées (VIIRS, NDVI) sont issues de sources publiques librement accessibles à des fins de recherche. Les données économiques proviennent de sources officielles et publiques. L’auteur ne saurait être tenue responsable d'éventuelles décisions prises sur la base des estimations produites dans ce travail, lequel conserve un caractère strictement académique.
+
+\newpage
+
+\renewcommand{\contentsname}{Table des matières}
+\tableofcontents
+\newpage
+
+\listoffigures
+\newpage
+
+\listoftables
+\newpage
+
+# LISTE DES SIGLES ET ABRÉVIATIONS {-}
+
+\begin{tabular}{ll}
+\textbf{ANSD} & Agence nationale de la Statistique et de la Démographie \\
+\textbf{BCEAO} & Banque Centrale des États de l'Afrique de l'Ouest \\
+\textbf{DMSP} & Defense Meteorological Satellite Program \\
+\textbf{DNB} & Day/Night Band (bande jour/nuit du capteur VIIRS) \\
+\textbf{ENSAE} & École nationale de la Statistique et de l'Analyse Économique \\
+\textbf{FCFA} & Franc de la Communauté Financière Africaine \\
+\textbf{FMI} & Fonds Monétaire International \\
+\textbf{GADM} & Database of Global Administrative Areas \\
+\textbf{HDF5} & Hierarchical Data Format version 5 \\
+\textbf{LOO-CV} & Leave-One-Out Cross-Validation \\
+\textbf{MAE} & Mean Absolute Error \\
+\textbf{MAPE} & Mean Absolute Percentage Error \\
+\textbf{MG} & Mean Group Estimator (Pesaran et Smith, 1995) \\
+\textbf{NASA} & National Aeronautics and Space Administration \\
+\textbf{NDVI} & Normalized Difference Vegetation Index \\
+\textbf{NIR} & Near-Infrared (Proche Infrarouge) \\
+\textbf{PIB} & Produit Intérieur Brut \\
+\textbf{PPA} & Parité de Pouvoir d'Achat \\
+\textbf{RMSE} & Root Mean Square Error \\
+\textbf{SCN} & Système de Comptabilité Nationale \\
+\textbf{UEMOA} & Union Économique et Monétaire Ouest-Africaine \\
+\textbf{VIF} & Variance Inflation Factor \\
+\textbf{VIIRS} & Visible Infrared Imaging Radiometer Suite \\
+\textbf{WGS84} & World Geodetic System 1984 \\
+\end{tabular}
+
+\newpage
+
+# AVANT-PROPOS {-}
+
+Ce rapport est le fruit d'un travail de recherche conduit dans le cadre de nos études à l'ENSAE Pierre Ndiaye. Il s'inscrit dans un contexte où la statistique économique africaine est confrontée à des défis structurels persistants : déficit de données, irrégularité des publications, absence de comptes nationaux et coûts élevés de production des indicateurs. Face à ces contraintes, les technologies d'observation de la Terre offrent de nouvelles perspectives en permettant d'accéder à des mesures continues, comparables et disponibles à l'échelle globale.
+
+C'est dans cet esprit que nous avons entrepris d'explorer la capacité des données satellitaires (luminosité nocturne et végétation) à servir d'instruments de mesure indirects du Produit Intérieur Brut dans les pays de l'UEMOA. 
+
+Ce travail nous a conduits à mobiliser des outils d'économétrie des données de panel, de traitement de données géospatiales sous R et à affronter des questions méthodologiques concrètes qui illustrent la complexité de la mesure économique en Afrique subsaharienne.
+
+Nous tenons à remercier notre professeur Monsieur Hady DIALLO pour son accompagnement tout au long de ce travail. Nos remerciements s'adressent également aux équipes de la NASA, de la BCEAO, du FMI et de l'ANSD pour la mise à disposition des données utilisées.
+
+\newpage
+
+# INTRODUCTION {-}
+
+**Contexte et justification de l'étude.** Aucune économie ne peut être correctement gérée sans données économiques fiables. Cette idée, qui traverse toute l'histoire de la pensée économique d'Adam Smith à Simon Kuznets, père de la comptabilité nationale moderne, reste plus que jamais d'actualité dans les pays en développement. 
+
+Depuis sa formalisation dans les années 1930, en réponse à la Grande Dépression qui avait révélé l'absence criante d'outils de mesure de l'activité économique, le Produit Intérieur Brut (PIB) s'est progressivement imposé comme l'indicateur de référence du pilotage économique. Mesure synthétique de la valeur totale des biens et services finaux produits sur un territoire au cours d'une période donnée, il constitue aujourd'hui le baromètre incontournable de la santé économique des nations. Les gouvernements s'en servent pour préparer leurs décisions budgétaires et monétaires. Les institutions internationales comme le FMI et la Banque mondiale l'utilisent pour évaluer la soutenabilité de la dette et orienter leurs programmes d'appui, tandis que les investisseurs privés y recourent pour apprécier l'attractivité d'un territoire. 
+
+Dans la zone UEMOA, cette pertinence est d'autant plus marquée que l'Union a adopté des critères de convergence macroéconomique, notamment le déficit budgétaire plafonné à 3% du PIB, qui font de cet indicateur un véritable instrument de gouvernance régionale.
+
+Pourtant, produire une estimation fiable du PIB est un exercice d'une grande complexité technique et institutionnelle. En suivant le cadre du Système de Comptabilité Nationale 2008 (SCN 2008), les instituts statistiques doivent mobiliser simultanément des enquêtes auprès des entreprises et des ménages, des données administratives issues des registres fiscaux et douaniers, ainsi que des recensements sectoriels couvrant une partie importante de l'économie informelle. 
+
+Au Sénégal, l'Agence Nationale de la Statistique et de la Démographie (ANSD) illustre parfaitement cette réalité : pour le récent rebasing de l'année de base 2021, elle a dû conduire des enquêtes spécifiques sur l'orpaillage, l'extraction de sable et de sel, les flux transfrontaliers non enregistrés, les transports, les institutions sans but lucratif et l'élevage. Résultat de cet exercice : une revalorisation du PIB sénégalais de 13,5%, portant celui-ci de 15 261 à 17 316 milliards de FCFA (ANSD, 2025). Cet exemple illustre à quel point la mesure du PIB reste fragile, dépendante de la qualité des sources.
+
+Cette complexité s'aggrave encore lorsque l'on descend à l'échelle infranationale. Dans la quasi-totalité des pays de l'UEMOA, les comptes régionaux sont inexistants ou produits de manière très irrégulière. Les décideurs locaux — préfets, élus, planificateurs régionaux — sont donc contraints d'élaborer leurs stratégies de développement sans connaître le niveau réel de richesse produite sur leur territoire. Cette lacune est pourtant lourde de conséquences : elle empêche d'identifier avec précision les poches de pauvreté et les moteurs de croissance au niveau local, de calibrer les transferts budgétaires entre régions, et d'évaluer l'impact des politiques publiques infranationales. 
+
+Au Sénégal, les travaux de CISSÉ et al. (2023) ont mis en évidence ce vide statistique et montré que cinq régions seulement — Dakar, Thiès, Diourbel, Saint-Louis et Kaolack — concentrent 71,5% du PIB national, sans que les autorités disposent d'estimations officielles régulières pour étayer ce constat. Cette situation n'est pas propre au Sénégal : Bundervoet et al. (2015) ont documenté la même absence au Kenya et au Rwanda, deux pays pourtant considérés comme des références en matière de gouvernance statistique en Afrique subsaharienne. 
+
+Face à ces contraintes, des méthodes alternatives exploitant des données satellitaires, telles que l’intensité lumineuse nocturne, émergent comme des outils prometteurs pour pallier le manque d’informations économiques. Cependant, beaucoup d’entre eux ont détecté une limite majeure. Les données lumineuses ne permettent pas de capter l’activité économique dans les zones faiblement éclairées et omettent plus de la moitié de ces activités. Cette situation demeure très préoccupante en considérant que l’agriculture emploie plus de la moitié de la main-d’œuvre totale en Afrique de l’Ouest, et les exploitations agricoles familiales de petite taille représentent environ 80 % de toutes les exploitations, fournissant un emploi direct à près de 175 millions de personnes (FAO, 2016). 
+
+**Problématique.** Dans un contexte mondial marqué par l'importance croissante des données pour la prise de décision économique, il devient nécessaire de développer une méthodologie innovante combinant les données de luminosité nocturne (VIIRS) et les indicateurs agricoles, surmontant les lacunes décelées par Cissé et al. (2023). D’où l’impérieuse nécessité de se poser la question de savoir comment estimer de façon fiable le PIB national à l’aide de ces données pour mieux comprendre les disparités entre les pays et pallier au problème de déficit de données. 
+
+**Objectif principal.** L’objectif principal de cette étude est de proposer une méthode robuste et accessible d’estimation du PIB des pays de l'UEMOA à partir d'indicateurs satellitaires (le VIIRS pour l'activité économique nocturne et le NDVI pour la végétation et l'activité agricole) afin d’éclairer les politiques publiques. 
+
+**Objectifs spécifiques.** Il s’agira spécifiquement d’évaluer la qualité prédictive des proxies satellitaires, tester la généralisabilité du modèle hors échantillon.
+
+**Plan de l'étude.** Pour mener à bien cette étude, nous suivrons le plan suivant : d’abord, nous présenterons les concepts clés et les données mobilisées, puis la méthodologie économétrique, ensuite les résultats du Mean Group pour les huit pays de l'UEMOA et la performance prédictive pour le Sénégal, avant de discuter les limites et perspectives de l'étude.
+
+\newpage
+
+
+# REVUE DE LA LITTÉRATURE
+
+## Revue théorique
+
+L'utilisation des données satellitaires pour la compréhension des questions de sciences sociales remonte au moins au début des années 2000. Bien que le premier article dans une revue économique à utiliser l’intensité lumineuse nocturne date de 2002 (Sutton et Costanza, 2002), ce n'est qu’en 2011 et 2012 avec les études d’Henderson que de nombreux économistes ont pris conscience de ces données. Depuis lors, la littérature économique identifie plus de 150 études utilisant les lumières nocturnes pour approcher l'activité économique locale.
+
+Depuis l'article fondateur d'Elvidge et al. (1997), un nombre croissant d'études ont utilisé les lumières nocturnes comme indicateur de l'activité économique et humaine. Ainsi, Elvidge et al. (1997), Doll et al. (2000), Chen et Nordhaus (2011), Henderson (2011 ; 2012), Ghosh et al. (2010) ont été les premiers à estimer les statistiques socio-économiques à partir de l’intensité lumineuse nocturne, qui peut être un indicateur valable de l'activité économique ou du produit intérieur brut (PIB), en particulier dans les pays dont les systèmes statistiques sont de faible qualité.
+
+Malgré l'utilisation répandue de la lumière nocturne comme indicateur de l'activité économique par plusieurs auteurs, il est nécessaire de noter que ces indicateurs sont construits sur l'hypothèse théorique d'une corrélation entre la luminosité et la croissance économique. Ce n'est que si une relation existe entre les deux variables au niveau national que les données sur la luminosité nocturne peuvent être utilisées comme un prédicteur de la croissance économique à divers niveaux infranationaux où les données nocturnes sont disponibles et les données sur le PIB sont insuffisantes (Hamman, 2022).
+
+Ainsi, les lumières nocturnes, détectées par les satellites, sont de plus en plus utilisées par les économistes pour évaluer l'activité économique locale dans les pays pauvres. La quasi-totalité de ces études utilise les données du *Defense Meteorological Satellite Program* (DMSP). Toutefois, ces dernières années, on constate un passage rapide à l'utilisation de données plus récentes et de meilleure qualité provenant de la *Visible Infrared Imaging Radiometer Suite* (VIIRS) (Gibson et al., 2020).
+
+## Revue empirique
+
+Sur le plan empirique, Elvidge et al. (1997) ont trouvé une forte corrélation entre la surface éclairée et le PIB pour 21 comtés d'Amérique du Nord en utilisant les données sur l’éclairage nocturne fournies par DMSP-OLS.
+
+Des études similaires menées dans 11 pays de l'Union européenne (UE) pour cartographier l'activité économique révèlent une relation positive forte entre les lumières nocturnes et le PIB au niveau régional à travers une gamme d'échelles spatiales (Doll et al., 2006).
+
+Plus récemment en Afrique, les PIB infranationaux du Kenya et du Rwanda ont été estimés à l'aide de l’intensité lumineuse nocturne (Bundervoet et al., 2015). Pour l’Égypte, Omar (2019) trouve une corrélation positive et statistiquement significative entre l’intensité lumineuse nocturne et le PIB aux niveaux sous-national et national.
+
+Au Sénégal, des auteurs comme CISSÉ et al. (2023) ont ouvert la voie en utilisant les intensités lumineuses nocturnes comme proxy de l’activité économique pour estimer les PIB régionaux. Cependant, beaucoup d’entre eux ont détecté une limite majeure. Les données lumineuses ne permettent pas de capter l’activité économique dans les zones faiblement éclairées et omettent plus de la moitié de ces activités. Cette situation demeure très préoccupante en considérant que l’agriculture emploie plus de la moitié de la main-d’œuvre totale en Afrique de l’Ouest, et les exploitations agricoles familiales de petite taille représentent environ 80 % de toutes les exploitations, fournissant un emploi direct à près de 175 millions de personnes (FAO, 2016).
+
+\newpage
+
+# Partie I : Cadre théorique et justification du choix des variables
+
+Dans cette partie, nous définissons d’une part les concepts clés de notre étude et d’autre part, nous présentons le modèle choisi pour l’estimation.
+
+## Définitions et fondements conceptuels
+
+### Produit Intérieur Brut
+
+Le produit intérieur brut, ou PIB, est l’un des indicateurs les plus couramment utilisés pour évaluer la santé économique d’un pays ou d’une région. Il représente la valeur totale des biens et services produits sur un territoire donné pendant une période spécifique. En d’autres termes, il mesure les richesses nouvelles créées par une économie.
+
+Historiquement, le concept de PIB a été formalisé par l’économiste Simon Kuznets en 1934, dans le but de fournir une mesure synthétique de l’activité économique nationale. Il correspond à la richesse créée au cours d’une année dans une économie. Il s’agit donc d’un indicateur macroéconomique permettant de mesurer la valeur monétaire (PIB réel) totale des biens et services finaux produits sur un territoire national pendant une période donnée (trimestre, année).
+
+En comptabilité nationale cet agrégat macroéconomique est calculé suivant trois optiques : l’optique production, l’optique revenu et l’optique demande.
+
+\begin{table}[H]
+\centering
+\caption{Trois optiques de calcul du PIB}
+\begin{tabular}{p{0.3\textwidth} p{0.3\textwidth} p{0.3\textwidth}}
+\hline
+\textbf{Optique production} & \textbf{Optique revenu} & \textbf{Optique demande} \\
+\hline
+PIB = Somme des valeurs ajoutées brutes + impôts sur les produits – subventions sur les produits & PIB = Rémunération des salariés + impôts sur la production et les importations – subventions + revenu d’exploitation (excédent brut d’exploitation / revenu mixte) & PIB = Consommation finale + formation brute de capital fixe + variation des stocks + exportations – importations \\
+\hline
+\end{tabular}
+\vspace{0.2cm}
+\par\small\textit{Source : Système des Comptes Nationaux (SCN), 2008, p. 105.}
+\end{table}
+
+### Les différents types de PIB
+
+**PIB nominal :** Il reflète la valeur totale de la production à prix courants, intégrant les effets de l’inflation ou de la déflation. Cet indicateur offre une vue brute mais est limité pour analyser les tendances économiques à long terme.
+
+**PIB réel :** Calculé à prix constants, il exclut les variations de prix. Il indique la croissance économique réelle en distinguant la hausse de production des effets inflationnistes. C’est lui qui est utilisé dans cette étude.
+
+**PIB par habitant :** Divisé par la population totale, il évalue le niveau de vie moyen. Utile pour estimer la prospérité et les conditions économiques d’un pays.
+
+**PIB en parité de pouvoir d’achat (PPA) :** Il ajuste les différences de prix entre les pays, facilitant des comparaisons internationales plus précises du pouvoir d’achat et des niveaux de vie.
+
+## L’Indice de Végétation par Différence Normalisée (NDVI)
+
+### Définition
+
+Le NDVI (*Normalized Difference Vegetation Index*) ou Indice de Végétation par Différence Normalisée est un indicateur satellitaire mesurant l’état de santé et la densité de la végétation à partir de la réflectance spectrale des plantes. Développé par Tucker (1979), il est aujourd’hui l’un des indices de télédétection les plus utilisés en agronomie, en écologie et en économie du développement. Il permet d’évaluer à distance et à grande échelle la vigueur des cultures, le taux de couverture végétale et l’évolution des écosystèmes dans le temps.
+
+### Processus de collecte et de calcul
+
+La collecte repose sur des capteurs embarqués à bord de satellites d’observation de la Terre, comme le capteur VIIRS/MODIS des satellites Suomi NPP et NOAA-20, qui enregistrent l’intensité de la lumière solaire réfléchie par la surface terrestre dans deux bandes spectrales précises :
+
+- **La bande rouge :** La lumière rouge visible (Red, 600–700 nm) est massivement absorbée par la chlorophylle des feuilles saines pour réaliser la photosynthèse. Une plante en bonne santé réfléchit donc très peu de lumière rouge vers le satellite. À l’inverse, une plante malade ou en fin de cycle voit sa chlorophylle se dégrader ; elle absorbe moins le rouge et en réfléchit davantage.
+- **La bande proche infrarouge :** La lumière proche infrarouge (NIR, 700–1100 nm) n’est pas utilisée par la photosynthèse. La structure interne des feuilles saines, le mésophylle, agit comme un miroir et réfléchit massivement ce rayonnement vers l’espace. Lorsque la plante dépérit, cette structure cellulaire s’effondre et la réflectance infrarouge chute.
+
+Le principe est donc le suivant : plus le contraste est grand entre l’infrarouge proche (élevé) et le rouge (faible), plus la végétation est dense et en bonne santé.
+
+Le calcul du NDVI est ensuite effectué pixel par pixel à partir de la formule suivante :
+
+\[
+NDVI = \frac{NIR - RED}{NIR + RED}
+\]
+
+La normalisation par la somme des deux bandes permet de s’affranchir des variations d’éclairement solaire et de rendre les valeurs comparables dans le temps et dans l’espace.
+
+### Interprétation des valeurs
+
+Le résultat est une image raster où chaque pixel reçoit une valeur comprise entre -1 et +1.
+
+\begin{table}[H]
+\centering
+\caption{Interprétation des valeurs du NDVI}
+\begin{tabular}{ll}
+\hline
+\textbf{Valeur NDVI} & \textbf{Interprétation} \\
+\hline
+$< 0$        & Eau, nuages, neige \\
+0 à 0,1      & Sol nu, roches, sable désertique \\
+0,2 à 0,3    & Arbustes, prairies clairsemées \\
+0,4 à 0,6    & Cultures agricoles, végétation modérée \\
+0,6 à 0,8    & Forêts tempérées et tropicales denses \\
+\hline
+\end{tabular}
+\end{table}
+
+Le NDVI présente un potentiel comme proxy du PIB dans les économies agricoles de l’UEMOA pour plusieurs raisons :
+
+- L’agriculture domine l’économie. Dans la zone UEMOA, l’agriculture représente 25 à 40% du PIB selon les pays. Quand la végétation pousse bien (NDVI élevé), les récoltes sont bonnes, les revenus agricoles augmentent, ce qui entraîne une hausse du PIB.
+- Il capte l’économie rurale informelle. Une grande partie de l’activité économique rurale n’est pas comptabilisée dans les statistiques officielles. Le NDVI la capture indirectement via la production végétale.
+- Il reflète les conditions climatiques. Une bonne pluviométrie entraîne un NDVI fort, ce qui induit une bonne campagne agricole et un PIB agricole en hausse. La corrélation est robuste en zone sahélienne et soudanienne.
+
+## VIIRS
+
+Le VIIRS (*Visible Infrared Imaging Radiometer Suite*) est un capteur embarqué sur le satellite Suomi NPP de la NASA, lancé en 2011. Il mesure la luminosité nocturne à la surface terrestre en captant les émissions lumineuses artificielles (villes, routes, industries, zones d’exploitation) avec une résolution spatiale de 500 mètres.
+
+Le produit utilisé dans cette étude est VNP46A4, qui fournit un composite annuel de la radiance nocturne en nanowatts par centimètre carré par stéradian (nW/cm²/sr), corrigée des effets de neige et des angles d’observation.
+
+### Pourquoi le VIIRS est un proxy économique ?
+
+L’idée fondatrice vient des travaux de Henderson, Storeygard et Weil (2012) publiés dans l’*American Economic Review*, qui ont démontré que la luminosité nocturne satellitaire est fortement corrélée avec le PIB, particulièrement dans les pays en développement où les statistiques officielles sont peu fiables ou publiées avec retard. Plus un pays est économiquement actif (industrie, commerce, urbanisation, consommation d’électricité), plus il émet de lumière la nuit.
+
+Dans le contexte de l’UEMOA, où plusieurs pays ont des systèmes statistiques limités, le VIIRS constitue une source de données objective, continue et comparable entre pays.
+
+### Comment le VIIRS est calculé ?
+
+Le satellite Suomi NPP passe au-dessus de chaque point du globe chaque nuit. Le capteur DNB (*Day/Night Band*) mesure la radiance lumineuse émise vers le haut en nW/cm²/sr. Pour le produit annuel VNP46A4, la NASA applique plusieurs corrections :
+
+- Correction des nuages : les nuits nuageuses sont exclues.
+- Correction lunaire : on retire la lumière réfléchie par la lune.
+- Correction de neige : le produit *Snow_Free* qu’on utilise exclut les pixels enneigés.
+- Composite annuelle : on agrège toutes les nuits valides de l’année en une seule image représentative.
+
+La valeur finale pour chaque pixel représente la radiance moyenne annuelle en nW/cm²/sr ; plus la valeur est élevée, plus la zone est lumineuse.
+
+Dans notre étude, on calcule la somme de tous les pixels à l’intérieur de chaque pays, ce qui donne une mesure de l’activité lumineuse totale du pays, tenant compte de sa superficie.
+
+### Comment l’interpréter ?
+
+Une valeur VIIRS élevée signifie :
+
+- Réseau électrique développé.
+- Activité industrielle et commerciale intense.
+- Infrastructures routières importantes.
+
+Une valeur VIIRS faible signifie :
+
+- Zones rurales peu électrifiées.
+- Économie principalement informelle et agricole.
+
+\newpage
+
+# PARTIE II : Méthodologie
+
+## Présentations des sources de données et méthodologie de traitement
+
+### Sources de données
+
+**Données satellitaires : VIIRS (VNP46A4).**  
+Les données de luminosité nocturne proviennent du produit annuel VNP46A4 du capteur VIIRS (*Visible Infrared Imaging Radiometer Suite*) embarqué sur le satellite Suomi-NPP de la NASA. Ce produit fournit, pour chaque pixel de 500 mètres, un composite annuel de la luminosité nocturne exprimée en nanowatts/cm²/sr.
+
+La couche retenue est « AllAngle_Composite_Snow_Free », qui combine tous les angles de visée du satellite et exclut les zones enneigées, garantissant une couverture maximale pour l'Afrique de l'Ouest. Les fichiers sont au format HDF5 (.h5) et couvrent la période 2012–2025.
+
+**Données satellitaires : NDVI (VNP13A3).**  
+L'indice de végétation est issu du produit mensuel VNP13A3, également tiré du capteur VIIRS. Il fournit le NDVI (*Normalized Difference Vegetation Index*) à une résolution de 1 kilomètre. La période couverte est identique : 2012–2025.
+
+**Données économiques : PIB.**  
+Les données de PIB réel en milliards de FCFA ont été collectées pour les huit pays membres de l'UEMOA (Bénin, Burkina Faso, Côte d'Ivoire, Guinée-Bissau, Mali, Niger, Sénégal, Togo) sur la période 2012–2025, dans le site de la BCEAO. Les données de l’année 2025 sont issues du site de l’UEMOA.
+
+**Contours géographiques.**  
+Les frontières des pays UEMOA proviennent de la base GADM (niveau 0), fournies en projection WGS84 (EPSG : 4326).
+
+**Couverture spatiale et tuiles utilisées.**  
+L'étendue géographique de la zone UEMOA s'étend de −17,54° à +15,99° en longitude et de 4,36° à 25,00° en latitude. Cette emprise nécessite huit tuiles satellitaires pour une couverture complète :
+
+\begin{table}[H]
+\centering
+\caption{Tuiles satellitaires utilisées pour la couverture UEMOA}
+\begin{tabular}{ll}
+\hline
+Bande & Tuiles \\
+\hline
+Nord (v07) & h16v07, h17v07, h18v07, h19v07 \\
+Sud (v08)  & h16v08, h17v08, h18v08, h19v08 \\
+\hline
+\end{tabular}
+\end{table}
+
+### Traitement des données
+
+Tous les traitements et estimations ont été effectués sous R (version 4.5.2).
+
+**Traitement des données VIIRS.**  
+Les fichiers VIIRS (raster) ont été lus directement par le package `terra` via le paramètre `subds`, en pointant vers la sous-couche « AllAngle_Composite_Snow_Free ». Cette approche respecte automatiquement la géolocalisation native encodée par la NASA, évitant tout problème d'orientation ou de décalage spatial.
+
+Pour chaque année, les huit tuiles ont été assemblées en une mosaïque couvrant l'ensemble de la zone UEMOA. L'extraction zonale par pays a été réalisée avec le package `exactextractr`, qui pondère les pixels frontaliers par leur surface d'intersection réelle avec chaque polygone, évitant toute attribution arbitraire d'activité économique entre pays voisins.
+
+Indicateur retenu : la **somme** (*Sum of Lights*). Ce choix est justifié par la nature additive du VIIRS : chaque pixel lumineux représente une unité d'activité économique. Additionner ces pixels par pays produit un indicateur de volume total cohérent avec la logique du PIB, qui agrège lui-même les productions individuelles.
+
+**Traitement des données NDVI.**  
+Les données NDVI ont été fournies sous forme de fichiers CSV de statistiques zonales pré-calculées par AppEEARS (NASA), un par pays. Ces fichiers ont été fusionnés, puis la correspondance entre les identifiants de polygones (`aid`) et les pays UEMOA a été établie.
+
+L'agrégation annuelle s'est faite en deux étapes : moyenne des polygones par pays et par mois, puis moyenne des mois par année.
+
+Contrairement au VIIRS, le NDVI est une variable d'intensité bornée entre −1 et +1.
+
+### Base de données finale
+
+Les trois fichiers (VIIRS, NDVI, PIB) ont été fusionnés par pays (`GID_0`) et par année, produisant un tableau de données de panel équilibré dont les caractéristiques sont les suivantes :
+
+\begin{table}[H]
+\centering
+\caption{Caractéristiques de la base de données finale}
+\begin{tabular}{ll}
+\hline
+Caractéristique & Valeur \\
+\hline
+Nombre d'observations & 112 lignes \\
+Nombre de variables   & 5 colonnes \\
+Dimension             & 8 pays × 14 années (2012–2025) \\
+Format                & Panel long (une ligne par pays-année) \\
+\hline
+\end{tabular}
+\end{table}
+
+Les cinq variables du panel sont :
+
+\begin{table}[H]
+\centering
+\caption{Variables du panel}
+\begin{tabular}{lll}
+\hline
+Variable & Nature & Description \\
+\hline
+`GID\_0`        & Identifiant          & Code ISO du pays \\
+`COUNTRY`       & Identifiant          & Nom du pays \\
+`annee`         & Temporel             & Année d'observation (2012–2025) \\
+`viirs\_sum`    & Variable explicative & Somme annuelle de luminosité nocturne (nW/cm²/sr) \\
+`ndvi\_annuel`  & Variable explicative & NDVI moyen annuel (indice entre −1 et +1) \\
+`PIB`           & Variable dépendante  & PIB réel en milliards de FCFA \\
+\hline
+\end{tabular}
+\end{table}
+
+### Choix du modèle
+
+Lorsqu’il s’agit d’analyser économétriquement des données longitudinales, le modèle de régression en panel s’avère être l’outil idéal. Les données de panel, également appelées données longitudinales, contiennent des observations sur plusieurs entités (individus, entreprises, pays, etc.) à différents moments dans le temps. Ces données permettent aux chercheurs d’étudier des dynamiques complexes telles que l’évolution des comportements, des performances ou des décisions au fil du temps.
+
+En effet, les données de panel regroupent des observations sur un échantillon d’individus (entreprises, pays, individus, etc.) suivis sur plusieurs périodes. Cette structure permet de contrôler l’hétérogénéité individuelle non observée et d’analyser la dynamique temporelle des phénomènes étudiés. Ce modèle nous permet également d’évaluer le pouvoir explicatif des variables.
+
+Par exemple, il a été utilisé dans les travaux de CISSE et al. (2023) pour analyser le pouvoir explicatif des données d’intensité de lumière nocturne dans l’estimation du PIB. Pour améliorer nos résultats, nous avons combiné les données de luminosité nocturne VIIRS avec l’indice de végétation NDVI comme variable complémentaire.
+
+### Économétrie des données de panel
+
+L’économétrie des données de panel est une branche essentielle de l’économétrie qui combine des données temporelles et des données transversales.
+
+**Types de données de panel.**  
+Il existe principalement deux types de données de panel :
+
+- **Données de panel équilibrées :** Ce sont des ensembles de données où chaque entité est observée au même nombre de périodes. Par exemple, si nous avons 10 individus observés pendant 5 ans, chaque individu doit être présent pour les 5 années.
+- **Données de panel déséquilibrées :** Dans ce cas, certaines entités peuvent être observées durant des périodes différentes. Par exemple, un individu peut être observé pendant 4 ans, tandis qu’un autre l’est pendant 3 ans.
+
+**Avantages des données de panel.**  
+Les données de panel présentent plusieurs avantages :
+
+- Contrôle des effets non observés : Les modèles de panel permettent de contrôler les effets spécifiques à chaque entité qui ne changent pas dans le temps, réduisant ainsi le biais d’omission.
+- Analyse dynamique : La capacité d’analyser l’évolution des variables dans le temps permet d’observer les relations causales avec plus de précision.
+- Augmentation de la taille de l’échantillon : En combinant des données à travers le temps et les entités, les chercheurs peuvent disposer de plus d’observations, ce qui améliore la puissance statistique des tests.
+
+**Modèles d’économétrie des données de panel.**  
+L’analyse des données de panel peut être effectuée via différents modèles, chacun ayant ses caractéristiques propres. Les principaux modèles incluent :
+
+**Modèle à effets fixes.**  
+Le modèle à effets fixes est utilisé lorsque l’on suppose que les différences entre les entités sont capturées par des effets spécifiques à chaque entité qui ne changent pas au fil du temps. Ce modèle est particulièrement utile lorsque l’objectif est de contrôler les variables non observables qui varient entre les entités mais restent constantes dans le temps.
+
+Formulation mathématique :
+
+\[
+Y_{it} = \alpha_{it} + \beta X_{it} + \varepsilon_{it}
+\]
+
+Où :
+
+- \(Y_{it}\) : variable dépendante,
+- \(X_{it}\) : vecteur de variables indépendantes,
+- \(\alpha_{it}\) : effet fixe spécifique à l’entité \(i\), constante dans le temps
+- \(\varepsilon_{it}\) : erreur aléatoire.
+
+**Modèle à effets aléatoires.**  
+Contrairement au modèle à effets fixes, le modèle à effets aléatoires suppose que les différences entre les entités sont des effets aléatoires indépendants des variables explicatives. Ce modèle est généralement utilisé lorsque l’on souhaite tirer des conclusions sur une population plus large à partir d’un échantillon.
+
+Formulation mathématique :
+
+\[
+Y_{it} = \alpha_{it} + \beta X_{it} + \varepsilon_{it}
+\]
+
+Où \alpha_{it} est l’effet aléatoire spécifique à l’entité \(i\).
+
+**Choix entre modèles à effets fixes et effets aléatoires.**  
+Le choix entre les modèles à effets fixes et à effets aléatoires dépend du contexte de recherche et des hypothèses sous-jacentes. Des tests statistiques courants, le test de Hausman ou le test Hsiao, sont souvent utilisés pour déterminer quel modèle est le plus approprié.
+
+### Statistiques descriptives
+
+**Distribution des variables (moyenne, écart-type, min, max).**  
+
+*VIIRS (luminosité nocturne).*  
+La moyenne de 66 552 nW/cm²/sr est très supérieure à la médiane de 37 733, ce qui indique une distribution fortement asymétrique ; quelques pays très lumineux (Côte d’Ivoire avec Abidjan) tirent la moyenne vers le haut. L’écart-type de 89 198 confirme une forte hétérogénéité entre pays. La Guinée-Bissau (min = 501) et la Côte d’Ivoire (max = 460 515) représentent les deux extrêmes.
+
+*NDVI (végétation).*  
+Les valeurs vont de 0,026 à 0,484 avec une moyenne de 0,265. C’est cohérent pour l’Afrique de l’Ouest : les pays sahéliens comme le Niger ont un NDVI faible (végétation rare) tandis que la Côte d’Ivoire et le Bénin ont un NDVI plus élevé (forêt et savane). La distribution est relativement symétrique (moyenne ≈ médiane).
+
+*PIB (milliards de FCFA).*  
+La moyenne de 9 181 milliards est supérieure à la médiane de 7 219, confirmant là aussi une asymétrie ; la Côte d’Ivoire avec 48 170 milliards au maximum tire la distribution vers le haut. L’écart-type de 8 322 reflète les inégalités économiques importantes entre les huit pays de l’UEMOA.
+
+\begin{table}[H]
+\centering
+\caption{Statistiques descriptives des variables du panel}
+\begin{tabular}{lrrrrr}
+\hline
+Variable & Moyenne & Médiane & Écart-type & Minimum & Maximum \\
+\hline
+VIIRS (nW/cm²/sr) & 66 552,363 & 37 733,44 & 89 198,676 & 501,217 & 460 515,159 \\
+NDVI & 0,265 & 0,27 & 0,142 & 0,026 & 0,484 \\
+PIB (Mds FCFA) & 9 180,569 & 7 219,09 & 8 322,143 & 488,350 & 48 169,830 \\
+\hline
+\end{tabular}
+\end{table}
+
+**Évolution du PIB par pays.**  
+
+La Côte d’Ivoire domine largement, son PIB passe de 16 660 à près de 48 170 milliards de FCFA, soit une croissance de près de 190 % sur la période. La forte accélération après 2022 est frappante et reflète le dynamisme d’Abidjan comme hub économique régional.
+
+Le Sénégal se démarque nettement parmi les pays de taille moyenne, il dépasse progressivement le Mali et le Burkina Faso pour atteindre 17 000 milliards en 2025.
+
+Le groupe intermédiaire (Mali, Burkina Faso, Bénin, Niger) évolue de façon similaire et groupée entre 4 000 et 13 000 milliards, avec des trajectoires parallèles.
+
+La Guinée-Bissau reste au bas de l’échelle avec un PIB quasi-stagnant sous 1 000 milliards, économie très petite et peu diversifiée.
+
+```{r fig-pib2, echo=FALSE, fig.cap="Évolution du PIB réel par pays UEMOA (2012-2025)", fig.align='center', out.width='85%'}
+knitr::include_graphics("output/figures/pib_evolution_superpose.png")
+```
+
+**Évolution de la luminosité nocturne (VIIRS).**  
+La Côte d'Ivoire domine : la luminosité nocturne explose après 2019, passant de 190 000 à plus de 460 000 nW/cm²/sr. C'est cohérent avec le graphique du PIB, Abidjan étant de loin la métropole la plus électrifiée et urbanisée de la zone.
+
+Le Sénégal se démarque nettement après 2021, avec une forte accélération de la luminosité qui reflète l'urbanisation rapide de Dakar et les grands chantiers d'infrastructure.
+
+Le groupe intermédiaire (Mali, Burkina Faso, Bénin, Togo, Niger) progresse lentement et de façon groupée, les courbes sont difficiles à distinguer, ce qui reflète des niveaux d'électrification similaires.
+
+La Guinée-Bissau est quasi invisible, avec une luminosité proche de zéro sur toute la période, cohérent avec son PIB très faible.
+
+```{r fig-pib, echo=FALSE, fig.cap="Évolution de la luminosité nocturne par pays UEMOA (2012-2025)", fig.align='center', out.width='85%'}
+knitr::include_graphics("output/figures/viirs_evolution_superpose.png")
+```
+
+**Évolution du NDVI.**  
+La Côte d'Ivoire et le Togo dominent avec des NDVI autour de 0,45–0,48 : ce sont les pays les plus verdoyants de la zone, avec une couverture forestière et agricole dense. Les valeurs sont stables dans le temps, ce qui reflète une végétation structurelle.
+
+Le Burkina Faso et le Bénin se situent dans une position intermédiaire (0,29–0,38) avec une légère tendance à la hausse pour le Burkina, pouvant refléter des variations pluviométriques ou des efforts de reboisement.
+
+La Guinée-Bissau affiche un NDVI modéré autour de 0,25, surprenant pour un petit pays côtier, mais cohérent avec sa géographie mixte (mangroves, savane).
+
+Le Mali et le Niger sont au bas avec 0,11–0,14, logique pour des pays majoritairement sahéliens où la végétation est rare et concentrée dans le sud.
+
+Le Sénégal a le NDVI le plus bas (0,05–0,08), ce qui est surprenant mais s'explique par le fait que le shapefile inclut les zones désertiques du nord du pays qui tirent la moyenne vers le bas.
+
+\newpage
+
+```{r fig-ndvi-evolution, echo=FALSE, fig.cap="Évolution du NDVI par pays UEMOA (2012-2025)", fig.align='center', out.width='85%'}
+knitr::include_graphics("output/figures/ndvi_evolution_superpose.png")
+```
+
+
+### Test 1 : Test de corrélation entre variables
+**Principe.**  
+Avant l'estimation du modèle économétrique, il est essentiel d'examiner les relations linéaires entre les variables explicatives et la variable dépendante. Le coefficient de corrélation de Pearson mesure l'intensité et le sens de la relation linéaire entre deux variables. Pour deux variables \(X\) et \(Y\), il est défini par :
+
+\[
+r_{XY} = \frac{\sum_{i=1}^{n} (X_i - \bar{X})(Y_i - \bar{Y})}{\sqrt{\sum_{i=1}^{n} (X_i - \bar{X})^2 \cdot \sum_{i=1}^{n} (Y_i - \bar{Y})^2}}
+\]
+
+Ce coefficient est compris entre −1 et 1 :
+
+- \(r\) proche de 1 : corrélation positive forte.
+- \(r\) proche de −1 : corrélation négative forte.
+- \(r\) proche de 0 : absence de relation linéaire.
+
+**Pourquoi ce test est important ?**  
+L'analyse de la matrice de corrélation remplit deux objectifs simultanés. D'une part, elle permet de vérifier que les variables explicatives sont bien liées à la variable dépendante, ce qui justifie leur inclusion dans le modèle. D'autre part, elle constitue un premier signal d'alerte sur la multicolinéarité : une corrélation très élevée entre deux variables explicatives (\(|r| > 0,8\)) indique qu'elles portent une information redondante, ce qui peut déstabiliser les estimations des coefficients.
+
+**Règle de décision :**
+
+- \(|r| < 0,5\) : corrélation faible.
+- \(0,5 \le |r| < 0,8\) : corrélation modérée.
+- \(|r| \ge 0,8\) : corrélation forte (risque de multicolinéarité entre régresseurs).
+
+**Interprétation de nos résultats.**  
+
+La matrice de corrélation montre une relation linéaire très forte entre le log du PIB et le log du VIIRS (r = 0,97), ce qui confirme que la luminosité nocturne est étroitement liée à l'activité économique dans la zone UEMOA. Le NDVI affiche en revanche une corrélation quasi nulle avec le log du PIB (r = 0,09), signe que la végétation n'a pas de lien linéaire direct avec le niveau de richesse des pays à ce stade de l'analyse. Enfin, la corrélation entre log(VIIRS) et NDVI reste faible (r = 0,15), ce qui indique que les deux proxies satellitaires capturent des informations largement distinctes l'un de l'autre.
+
+\begin{table}[H]
+\centering
+\caption{Matrice de corrélation entre variables}
+\begin{tabular}{lrrr}
+\hline
+ & log\_PIB & log\_VIIRS & NDVI \\
+\hline
+log\_PIB   & 1,00 & 0,97 & 0,09 \\
+log\_VIIRS & 0,97 & 1,00 & 0,15 \\
+NDVI       & 0,09 & 0,15 & 1,00 \\
+\hline
+\end{tabular}
+\end{table}
+
+### Test 2 : Multicolinéarité par la méthode VIF (Variance Inflation Factor)
+
+**Principe.**  
+Le VIF mesure à quel point la variance d'un coefficient estimé est gonflée à cause de la corrélation entre les variables explicatives. Pour chaque variable \(X_j\), on régresse \(X_j\) sur toutes les autres variables explicatives et on calcule :
+
+\[
+VIF_j = \frac{1}{1 - R_j^2}
+\]
+
+Où \(R_j^2\) est le coefficient de détermination de cette régression auxiliaire.
+
+**Règle de décision :**
+
+- VIF < 5 : pas de multicolinéarité.
+- 5 ≤ VIF < 10 : multicolinéarité modérée.
+- VIF ≥ 10 : multicolinéarité sévère.
+
+\begin{table}[H]
+\centering
+\caption{Résultats du test VIF}
+\begin{tabular}{lll}
+\hline
+Variable & VIF & Conclusion \\
+\hline
+log\_VIIRS & 1,024 & Pas de multicolinéarité \\
+log\_NDVI  & 1,024 & Pas de multicolinéarité \\
+\hline
+\end{tabular}
+\end{table}
+
+**Interprétation.**  
+
+Le test VIF confirme l'absence de multicolinéarité entre les variables explicatives, avec des valeurs de 1,024 pour log(VIIRS) et pour NDVI; très proches du seuil idéal de 1, qui correspond à une indépendance totale entre les variables. Ce résultat est cohérent avec la faible corrélation observée précédemment entre log(VIIRS) et NDVI (r = 0,15) et confirme que les écarts-types des coefficients ne seront pas artificiellement gonflés par une redondance entre les deux variables.
+
+### Test 3 : Test de Hsiao (1986)
+
+**Principe.**  
+Le test de Hsiao (1986) est une procédure de spécification des données de panel qui permet de déterminer, à travers une séquence de tests de Fisher, la structure appropriée du modèle avant toute estimation.
+
+Il répond à une question fondamentale : les coefficients du modèle sont-ils identiques pour toutes les unités et toutes les périodes, ou faut-il autoriser une certaine hétérogénéité ?
+
+L'idée centrale est de partir du modèle le plus contraint (coefficients totalement homogènes) et de tester progressivement si cette contrainte est rejetée par les données, jusqu'à identifier la spécification la plus adaptée.
+
+On considère le modèle général suivant :
+
+\[
+Y_{it} = \alpha_i + \beta_i X_{it} + \varepsilon_{it}
+\]
+
+Où \(i = 1, \dots, N\) désigne les individus (pays) et \(t = 1, \dots, T\) les périodes.
+
+**La procédure séquentielle.**  
+La procédure repose sur trois hypothèses testées successivement à l'aide de statistiques de Fisher.
+
+*Étape 1 : Test du modèle pooled.*
+
+\[
+H_0^1 : \alpha_i = \alpha \text{ et } \beta_i = \beta \quad \forall i
+\]
+
+On teste si tout est identique entre pays. La statistique est :
+
+\[
+F_1 = \frac{(RSS_1 - RSS_3) / [(N-1)(K+1)]}{RSS_3 / [NT - N(K+1)]} \sim F[(N-1)(K+1),\; NT - N(K+1)]
+\]
+
+Où \(RSS_1\) est la somme des carrés des résidus du modèle pooled, \(RSS_3\) celle du modèle complètement hétérogène, \(N\) le nombre de pays, \(K\) le nombre de variables explicatives et \(T\) le nombre d'années.
+
+- Si p-value > 0,05 → on ne rejette pas \(H_0^1\) → modèle pooled → fin du test.
+- Si p-value < 0,05 → on rejette \(H_0^1\) → on passe à l'étape 2.
+
+*Étape 2 : Test des effets fixes.*
+
+\[
+H_0^2 : \beta_i = \beta \quad \forall i \quad \text{(pentes identiques, constantes différentes)}
+\]
+
+On teste si seules les constantes diffèrent entre pays, les pentes restant communes. La statistique est :
+
+\[
+F_2 = \frac{(RSS_2 - RSS_3) / [(N-1)K]}{RSS_3 / [NT - N(K+1)]} \sim F[(N-1)K,\; NT - N(K+1)]
+\]
+
+Où \(RSS_2\) est la somme des carrés des résidus du modèle à effets fixes.
+
+- Si p-value > 0,05 → on ne rejette pas \(H_0^2\) → effets fixes → les constantes diffèrent mais les pentes sont communes.
+- Si p-value < 0,05 → on rejette \(H_0^2\) → modèle complètement hétérogène → tout diffère entre pays.
+
+\begin{table}[H]
+\centering
+\caption{Résultats du test de Hsiao (1986)}
+\begin{tabular}{lrrrl}
+\hline
+Étape & F & df & p-value & Conclusion \\
+\hline
+Étape 1 : Pooled vs Hétérogène & 157,891 & 21/88 & < 0,0001 & Rejeter \(H_0\), on passe à Étape 2 \\
+Étape 2 : Effets fixes vs Hétérogène & 4,167 & 14/88 & < 0,0001 & Modèle hétérogène complet \\
+\hline
+\end{tabular}
+\end{table}
+
+**Interprétation.**  
+
+Le test de Hsiao (1986) confirme une hétérogénéité complète des relations entre PIB, VIIRS et NDVI au sein de la zone UEMOA. La première étape rejette largement l'hypothèse d'un modèle pooled (F = 33,68, p < 0,0001), montrant que les pays n'ont pas la même relation moyenne entre PIB et proxies satellitaires. La seconde étape rejette également l'hypothèse d'un modèle à effets fixes avec pentes communes (F = 5,34, p < 0,0001), indiquant que ce ne sont pas seulement les niveaux de PIB qui diffèrent entre pays, mais aussi la sensibilité du PIB aux variations de VIIRS et de NDVI. Cette hétérogénéité complète justifie le recours à un estimateur capable d'accommoder des coefficients propres à chaque pays plutôt qu'un modèle imposant des pentes communes à l'ensemble de la zone UEMOA.
+
+**Implication pour le modèle.**  
+Le résultat impose un modèle à coefficients variables, c'est-à-dire que chaque pays a ses propres \(\alpha_i\) et \(\beta_i\).
+
+Ces résultats indiquent que la relation entre les proxies satellitaires et le développement économique n'est pas uniforme dans l'UEMOA. Ils justifient l'adoption du **Mean Group Estimator** de Pesaran et Smith (1995), qui respecte cette double hétérogénéité (des constantes et des pentes) tout en fournissant un coefficient moyen interprétable au niveau agrégé. Concrètement, on estimera le modèle pays par pays avec des régressions individuelles, puis on synthétisera les résultats.
+
+
+\newpage
+
+# PARTIE III : Résultats
+
+## Modélisation
+
+### Résultats du Mean Group
+
+\begin{table}[H]
+\centering
+\caption{Coefficients estimés pays par pays — Mean Group}
+\begin{tabular}{lrrrrr}
+\hline
+Pays & Constante (\(\alpha\)) & \(\beta\) VIIRS & \(\beta\) NDVI & \(R^2\) & \(R^2\) ajusté \\
+\hline
+Bénin & 3,074 & 0,524 & 1,249 & 0,932 & 0,920 \\
+Burkina Faso & 2,398 & 0,488 & 3,562 & 0,897 & 0,878 \\
+Côte d'Ivoire & 5,860 & 0,531 & -4,751 & 0,928 & 0,914 \\
+Guinée-Bissau & 2,788 & 0,290 & 6,473 & 0,897 & 0,878 \\
+Mali & 1,729 & 0,436 & 18,133 & 0,803 & 0,767 \\
+Niger & 0,087 & 0,244 & 50,771 & 0,900 & 0,881 \\
+Sénégal & 5,342 & 0,363 & -0,410 & 0,887 & 0,866 \\
+Togo & 3,305 & 0,433 & 1,076 & 0,959 & 0,952 \\
+\hline
+\end{tabular}
+\end{table}
+
+\(R^2\) moyen : 0,900. \(R^2\) ajusté moyen : 0,882.
+Le modèle explique en moyenne 90 % de la variance du PIB pour chaque pays de l'UEMOA. Ce pouvoir explicatif est remarquable pour un modèle ne mobilisant que deux variables exclusivement satellitaires.
+
+Le tableau ci-dessous présente les résultats agrégés du Mean Group.
+
+\begin{table}[H]
+\centering
+\caption{Résultats agrégés du Mean Group}
+\begin{tabular}{lrrrl}
+\hline
+Variable & Coefficient & Écart-type & t-stat & p-value \\
+\hline
+log\_VIIRS & 0,4137 & 0,0376 & 11,009 & < 0,0001 \\
+NDVI  & 9,5130 & 6,3564 & 1,497 & 0,1782 \\
+\hline
+\end{tabular}
+\end{table}
+La luminance nocturne (VIIRS) : un proxy robuste et universel.
+
+Le coefficient moyen de VIIRS (0,414) est fortement significatif (p < 0,0001). Une augmentation de 1 % de la luminance nocturne est associée, en moyenne, à une hausse de 0,41 % du PIB réel dans la zone UEMOA. Ce résultat est cohérent avec les travaux fondateurs de Henderson et al. (2012) qui trouvent des élasticités comparables sur d'autres régions du monde.
+La faible dispersion du coefficient entre pays (écart-type = 0,038, soit moins de 10 % du coefficient moyen) confirme la robustesse de VIIRS comme proxy du développement économique. Que le pays soit sahélien, côtier ou forestier, la relation entre lumière nocturne et PIB reste stable.
+
+Le NDVI : un proxy contextuel, non universel.
+
+Le coefficient moyen du NDVI (9,513) n'est pas significatif au niveau agrégé (p = 0,178). Ce résultat ne traduit pas une absence de relation, mais une relation dont l'intensité et le signe changent fortement selon le contexte agro-écologique. Les coefficients individuels varient en effet considérablement entre pays — d'un effet négatif de -4,751 pour la Côte d'Ivoire à un effet très fortement positif de 50,771 pour le Niger. Cette dispersion reflète des structures économiques très différentes : le Niger dépend massivement de l'agriculture pluviale, où la couverture végétale est directement liée à la production et donc au PIB, tandis que la Côte d'Ivoire dispose d'une économie plus diversifiée et urbanisée où la végétation est beaucoup moins déterminante pour la richesse produite.
+
+## Vérification des hypothèses du modèle
+
+### Test 1 : Normalité des résidus — Test de Shapiro-Wilk
+
+**Principe.**  
+L'hypothèse de normalité des résidus est une condition classique des modèles de régression linéaire. Elle garantit la validité des tests d'hypothèse (test de Student, test de Fisher) en petits échantillons. Le test de Shapiro-Wilk évalue si les résidus estimés suivent une loi normale. Il est particulièrement adapté aux échantillons de taille modeste.
+
+La statistique de test est définie par :
+
+\[
+W = \frac{\left( \sum_{i=1}^{n} a_i x_{(i)} \right)^2}{\sum_{i=1}^{n} (x_i - \bar{x})^2}
+\]
+
+Où \(x_{(i)}\) sont les résidus ordonnés et \(a_i\) sont des coefficients constants dérivés des moments de la loi normale.
+
+*Hypothèses :*
+- \(H_0\) : les résidus suivent une loi normale.
+- \(H_1\) : les résidus ne suivent pas une loi normale.
+
+*Règle de décision :*
+- p-value > 0,05 → on ne rejette pas \(H_0\) → normalité acceptée.
+- p-value ≤ 0,05 → on rejette \(H_0\) → les résidus ne sont pas normalement distribués.
+
+### Test 2 : Homoscédasticité — Test de Breusch-Pagan
+
+**Principe.**  
+L'hypothèse d'homoscédasticité stipule que la variance des erreurs est constante pour toutes les observations. Sa violation (hétéroscédasticité) conduit à des estimateurs MCO non efficients et à des écarts-types biaisés, rendant les inférences statistiques non fiables.
+
+Le test de Breusch-Pagan détecte la présence d'hétéroscédasticité en testant si la variance des résidus dépend des variables explicatives. Il consiste à régresser les résidus au carré \(\hat{\varepsilon}_{it}^2\) sur les variables explicatives du modèle :
+
+\[
+\hat{\varepsilon}_{it}^2 = \gamma_0 + \gamma_1 X_{1it} + \gamma_2 X_{2it} + \dots + \gamma_k X_{kit} + u_{it}
+\]
+
+La statistique de test est :
+
+\[
+LM = n \cdot R^2
+\]
+
+Où \(n\) est le nombre d'observations et \(R^2\) est le coefficient de détermination de cette régression auxiliaire. Sous \(H_0\), cette statistique suit une loi du \(\chi^2\) à \(k\) degrés de liberté.
+
+*Hypothèses :*
+- \(H_0\) : variance des erreurs constante (homoscédasticité).
+- \(H_1\) : variance des erreurs non constante (hétéroscédasticité).
+
+*Règle de décision :*
+- p-value > 0,05 → on ne rejette pas \(H_0\) → homoscédasticité acceptée.
+- p-value ≤ 0,05 → on rejette \(H_0\) → hétéroscédasticité détectée, correction nécessaire.
+
+### Résultats des tests
+
+**Normalité des résidus.**  
+Le test de Shapiro-Wilk appliqué individuellement à chacun des 8 pays de l'échantillon indique que les résidus suivent une distribution normale pour l'ensemble des unités (8/8 pays, p-value > 0,05). Cette propriété valide l'utilisation des tests d'hypothèse classiques (Student, Fisher) dans le cadre de ce modèle.
+
+**Homoscédasticité.**  
+Le test de Breusch-Pagan révèle que 7 pays sur 8 présentent une variance des erreurs constante dans le temps. Seul le Togo affiche une p-value significative (p = 0,0154), indiquant une hétéroscédasticité localisée. Les 7 autres pays affichent des p-values largement supérieures au seuil de 5 %.
+
+**Conclusion générale.**  
+Les tests de robustesse conduisent à une conclusion globalement satisfaisante : la normalité des résidus est vérifiée pour la totalité des pays, et l'homoscédasticité est confirmée pour 7 pays sur 8.
+
+La violation détectée pour le Togo est isolée et peut s'expliquer en partie par la taille réduite de l'échantillon (14 observations par pays), qui limite la puissance des tests. Dans ce contexte, le modèle peut être considéré comme globalement robuste, les légères imperfections relevées étant localisées et ne remettant pas en cause la validité des estimations.
+
+---
+
+## Performance prédictive : Application au Sénégal
+
+Le modèle spécifique au Sénégal, estimé dans le cadre du Mean Group, est utilisé pour prédire le PIB sénégalais sur la période 2012-2025.
+
+**Qualité d'ajustement et métriques d'erreur.**
+\begin{table}[H]
+\centering
+\caption{Métriques de performance prédictive — Sénégal}
+\begin{tabular}{ll}
+\hline
+Métrique & Valeur \\
+\hline
+\(R^2\) & 0,887 \\
+\(R^2\) ajusté & 0,866 \\
+MAPE & 6,66 \% \\
+MAE & 6,66 \% \\
+RMSE & 7,28 \% \\
+\hline
+\end{tabular}
+\end{table}
+
+Le modèle explique 88,7 % de la variance du PIB sénégalais avec seulement deux variables exclusivement satellitaires. L'erreur relative moyenne (MAPE) de 6,66 % signifie qu'en moyenne, l'écart entre le PIB prédit et le PIB observé est inférieur à 7 %.
+
+La proximité entre le MAPE (6,66 %) et le RMSE (7,28 %) indique que les erreurs sont réparties de façon relativement homogène dans le temps. Il n'y a pas d'année dont l'erreur explosive gonflerait artificiellement le RMSE.
+
+**Évolution comparée du PIB observé et du PIB prédit.**  
+
+Le graphique compare le PIB observé par la BCEAO (en vert) au PIB prédit par le modèle (en rouge), accompagné d'un intervalle de confiance à 90 % (zone grise). Les deux courbes suivent une trajectoire globalement parallèle sur toute la période, avec une légère surestimation du modèle entre 2012 et 2019, puis une phase où le PIB prédit rattrape et suit de près le PIB observé à partir de 2020, les deux séries convergeant nettement en fin de période (2023-2025). L'intervalle de confiance à 90 % contient le PIB observé sur l'ensemble des 14 années, ce qui confirme que le modèle capture correctement l'incertitude associée à ses prédictions sans sous-estimer ni surestimer systématiquement la variabilité du PIB sénégalais.
+
+```{r fig-pib5, echo=FALSE, fig.cap="Sénégal : Evolution du PIB observé et prédit", fig.align='center', out.width='85%'}
+knitr::include_graphics("output/figures/senegal_pib_pred.png")
+```
+
+## Validation croisée Leave-One-Out (LOO-CV)
+
+**Principe.**  
+Après avoir validé les performances du modèle sur l'échantillon d'entraînement (validation *in-sample*), une étape complémentaire consiste à évaluer sa capacité de généralisation, c'est-à-dire sa faculté à prédire des observations qu'il n'a pas utilisées lors de l'estimation. Cette étape est indispensable pour détecter un éventuel surapprentissage (*overfitting*) : un modèle surajusté reproduit parfaitement les données d'entraînement mais perd toute capacité prédictive sur des données nouvelles.
+
+La méthode retenue est la validation croisée *Leave-One-Out* (LOO-CV), particulièrement adaptée aux échantillons de petite taille comme celui du Sénégal (14 années d'observations). Le principe est le suivant : pour chaque année \(t\), on retire cette observation de l'échantillon, on réestime le modèle sur les 13 années restantes, puis on prédit la valeur du PIB pour l'année retirée. Cette procédure est répétée pour chacune des 14 années, produisant à chaque itération une prédiction hors-échantillon.
+
+Formellement, à chaque itération \(t\) :
+
+\[
+\hat{Y}_t^{(-t)} = \hat{\alpha}^{(-t)} + \hat{\beta}_1^{(-t)} \log(\text{VIIRS}_t) + \hat{\beta}_2^{(-t)} \log(\text{NDVI}_t)
+\]
+
+Où l'exposant \((-t)\) indique que les coefficients sont estimés sans l'observation de l'année \(t\).
+
+La qualité prédictive globale est ensuite évaluée à partir des erreurs hors-échantillon agrégées sur l'ensemble des itérations, à l'aide des indicateurs suivants :
+
+\[
+RMSE_{LOO} = \sqrt{\frac{1}{T} \sum_{t=1}^{T} \left( Y_t - \hat{Y}_t^{(-t)} \right)^2}
+\qquad
+MAE_{LOO} = \frac{1}{T} \sum_{t=1}^{T} \left| Y_t - \hat{Y}_t^{(-t)} \right|
+\]
+
+Si les métriques de la validation LOO sont proches de celles obtenues en validation *in-sample*, le modèle généralise correctement et l'hypothèse de surapprentissage est écartée. En revanche, une dégradation importante des performances hors-échantillon signalerait qu'il capte du bruit propre à l'échantillon d'entraînement plutôt que des relations structurelles stables.
+
+**Résultat de la validation croisée**
+
+Les résultats de la validation croisée Leave-One-Out sur le Sénégal sont présentés dans le tableau suivant :
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des performances in-sample et out-of-sample (LOO-CV) — Sénégal}
+\begin{tabular}{lcc}
+\hline
+Indicateur & In-sample & LOO out-of-sample \\
+\hline
+MAPE & 6,66 \% & 9,45 \% \\
+\hline
+\end{tabular}
+\end{table}
+
+La MAPE hors-échantillon s'établit à 9,45 %, contre 6,66 % en validation in-sample, soit un écart de 2,79 points de pourcentage. Plusieurs enseignements peuvent être tirés de ce résultat.
+
+Premièrement, l'absence de surapprentissage est confirmée. Un modèle en situation d'overfitting présenterait typiquement une MAPE in-sample très faible combinée à une dégradation sévère des performances hors-échantillon. Or, l'écart observé ici reste modéré, ce qui indique que le modèle capture des relations structurelles stables entre les lumières nocturnes (VIIRS), la végétation (NDVI) et le PIB, et non du bruit propre à l'échantillon d'entraînement.
+
+Deuxièmement, une MAPE out-of-sample de 9,45 % demeure acceptable dans le contexte de cette étude. Les données satellitaires constituent des proxies indirects du PIB, et le modèle est estimé sur 14 observations seulement, ce qui contraint mécaniquement la précision prédictive hors-échantillon.
+En conclusion, la validation LOO confirme que le modèle conserve une capacité prédictive satisfaisante sur des données non vues, ce qui renforce la crédibilité de son utilisation pour l'estimation du PIB sénégalais à partir de données satellitaires.
+
+\newpage
+
+# Limites de l'étude {-}
+
+**Limites liées aux données satellitaires.**  
+
+- **Saturation du capteur VIIRS :** Le capteur VIIRS plafonne à environ 63 nW/cm²/sr. Dans les centres urbains très denses, comme le plateau de Dakar ou Abidjan, la luminance réelle dépasse ce seuil mais le capteur ne peut la mesurer. Cette saturation induit une sous-estimation systématique de la luminance dans les zones les plus développées, ce qui atténue la relation VIIRS-PIB pour les pays à forte concentration urbaine.
+- **Résolution spatiale :** Le produit VNP13A3 (NDVI) a une résolution de 1 km. À cette échelle, un pixel peut contenir à la fois de la végétation, du bâti et du sol nu. L'information est donc mixée, ce qui réduit la précision de l'indice pour les zones hétérogènes.
+- **Lumière parasite :** Les données VIIRS captent toute source de lumière nocturne, y compris l'éclairage des routes interurbaines, les feux de brousse, etc. Ces sources génèrent de la luminance sans activité économique directement correspondante, ce qui peut surestimer le PIB prédit dans certaines zones.
+
+**Limites liées au PIB.**  
+
+- **Profondeur temporelle :** La période d'étude (2012-2025, soit 14 ans) est courte pour un modèle de panel. Avec 3 paramètres à estimer par pays, le ratio observations/paramètres est limité, ce qui réduit la puissance des tests.
+- **Économie informelle :** Dans les pays de l'UEMOA, le secteur informel représente une part importante de l'activité économique. Cette activité génère du PIB mais est peu ou pas captée par la luminance nocturne (ateliers non éclairés la nuit, marchés ruraux, agriculture vivrière). Le modèle sous-estime donc structurellement la contribution de ce secteur.
+- **Qualité des données récentes :** En l'absence du PIB réel dans le site de la BCEAO pour 2025, nous avons pris ces données dans le site du FMI, mais il s'agit de prévisions qui ne correspondent pas forcément exactement au PIB réel de ces pays en 2025.
+
+**Limites méthodologiques.**  
+
+- **Taille de l'échantillon :** Avec 8 pays, le Mean Group estime une moyenne sur un nombre réduit d'unités individuelles. La précision de l'estimateur MG dépend de \(N\) (nombre de pays) : avec 8 pays, les erreurs standards peuvent être larges, comme l'illustre le coefficient NDVI non significatif.
+- **Non-prise en compte de variables de contrôle :** Le modèle n'inclut que deux variables explicatives. Des facteurs importants comme la population, le taux d'urbanisation, les investissements directs étrangers ou les dépenses publiques ne sont pas contrôlés. Leur omission pourrait biaiser les coefficients si ces variables sont corrélées à la fois au PIB et aux proxies satellitaires.
+- **Validité contextuelle :** Comme démontré dans les résultats, le NDVI change de signe selon la zone climatique. Il ne peut donc pas être utilisé comme proxy universel du développement économique. Son utilisation nécessite une stratification préalable par zone agro-écologique.
+- **Saisonnalité :** Le NDVI est sensible aux cycles saisonniers, particulièrement marqués au Sahel. Une année à saison des pluies exceptionnellement longue ou courte peut affecter le NDVI annuel sans lien avec la performance économique.
+
+\newpage
+
+# CONCLUSION
+
+Cette étude a cherché à répondre à une question simple dans son énoncé mais complexe dans sa résolution : peut-on estimer le PIB des pays de l'UEMOA à partir d'images satellites ?
+
+La réponse est nuancée. Oui, la luminance nocturne VIIRS est un proxy robuste et universel du développement économique : une augmentation de 1 % de la lumière est associée à une hausse de 0,41 % du PIB, et cette relation est stable à travers les 8 pays de l'Union. Non, le NDVI n'est pas un proxy universel du PIB : son interprétation dépend du contexte climatique. Au Sahel, une végétation abondante signale une bonne saison agricole et donc une activité économique plus élevée, ce qui produit une relation positive avec le PIB. En revanche, dans les zones plus humides ou forestières, un NDVI élevé reflète davantage la présence de végétation naturelle non exploitée que de l'activité productive, rendant la relation avec le PIB ambiguë, voire non significative. C'est cette hétérogénéité de la relation NDVI-PIB selon les contextes agro-climatiques qui explique la non-significativité du NDVI dans le modèle agrégé. Le Mean Group de Pesaran et Smith (1995) a permis de respecter cette hétérogénéité tout en fournissant des résultats agrégés interprétables.
+
+Appliqué au Sénégal, le modèle prédit le PIB avec une erreur moyenne de 6,6 %, confirmant la pertinence des proxies satellitaires pour pallier l'absence de données économiques infra-annuelles ou infra-nationales.
+
+\newpage
+
+# BIBLIOGRAPHIE {-}
+
+Addison, T., & Stewart, F. (2015). *Fragile States: Causes, Costs, and Responses*. Oxford University Press.
+
+Basihos, S. (2016). Nightlights as a development indicator: The estimation of gross provincial product (GPP) in Turkey. *SSRN Working Paper*.
+
+Bickenbach, F., Bode, E., Nunnenkamp, P., & Söder, M. (2016). Night lights and regional GDP. *Review of World Economics*, 152(2), 425–447.
+
+Bundervoet, T., Maiyo, L., & Sanghi, A. (2015). Bright lights, big cities: Measuring national and subnational economic growth in Africa from outer space, with an application to Kenya and Rwanda. *World Bank Policy Research Working Paper*, No. 7461.
+
+Chen, X., & Nordhaus, W. D. (2011). Using luminosity data as a proxy for economic statistics. *Proceedings of the National Academy of Sciences*, 108(21), 8589–8594.
+
+CISSÉ, A., et al. (2023). Estimation du PIB régional au Sénégal par les données d'intensité lumineuse nocturne. *Document de travail*, ANSD/ENSAE.
+
+Doll, C. N. H., Muller, J. P., & Morley, J. G. (2006). Mapping regional economic activity from night-time light satellite imagery. *Ecological Economics*, 57(1), 75–92.
+
+Elvidge, C. D., Baugh, K. E., Kihn, E. A., Kroehl, H. W., & Davis, E. R. (1997). Relation between satellite observed visible-near infrared emissions, population, economic activity and electric power consumption. *International Journal of Remote Sensing*, 18(6), 1373–1379.
+
+Ghosh, T., Anderson, S., Powell, R. L., Sutton, P. C., & Elvidge, C. D. (2010). Estimation of Mexico's informal economy and remittances using nighttime imagery. *Remote Sensing*, 2(10), 2330–2342.
+
+Gibson, J. (2021). Better night lights data for better economic statistics: New approaches for an old topic. *The Economic Record*, 97(317), 563–573.
+
+Gibson, J., Olivia, S., & Boe-Gibson, G. (2020). Night lights in economics: Sources and uses. *Journal of Economic Surveys*, 34(5), 955–980.
+
+Hamman, J. R. (2022). Nighttime lights as a proxy for economic activity in developing countries. *Working Paper*, University of California.
+
+Henderson, J. V., Storeygard, A., & Weil, D. N. (2012). Measuring economic growth from outer space. *American Economic Review*, 102(2), 994–1028.
+
+Hsiao, C. (1986). *Analysis of Panel Data*. Cambridge University Press.
+
+McCord, G. C. (2022). VIIRS nighttime lights for subnational GDP estimation in South America. *Remote Sensing*, 14(3), 624.
+
+NASA LAADS DAAC. Produit VNP46A4 — Annual Black Marble. Accessible via : https://ladsweb.modaps.eosdis.nasa.gov
+
+NASA AppEEARS. Produit VNP13A3 — Monthly NDVI. Accessible via : https://appeears.earthdatacloud.nasa.gov
+
+Omar, M. (2019). Nighttime lights and economic activity in Egypt: A subnational analysis. *African Development Review*, 31(4), 489–501.
+
+Pesaran, M. H., & Smith, R. (1995). Estimating long-run relationships from dynamic heterogeneous panels. *Journal of Econometrics*, 68(1), 79–113.
+
+Sutton, P. C., & Costanza, R. (2002). Global estimates of market and non-market values derived from nighttime satellite imagery, land cover, and ecosystem service valuation. *Ecological Economics*, 41(3), 509–527.
+
+Tucker, C. J. (1979). Red and photographic infrared linear combinations for monitoring vegetation. *Remote Sensing of Environment*, 8(2), 127–150.
+
+UEMOA/BCEAO. Données de PIB réel des pays membres. Accessible via : https://edenpub.bceao.int/rapportPredefini.php
